@@ -52,8 +52,14 @@ test('UI test flow: correct and wrong answers, drag, result review, retry, progr
  }
  assert.ok(dragged&&numberDragged);
  assert.match(root.innerHTML,/Təbriklər, Mehin!/);
- assert.equal((root.innerHTML.match(/class="review-item /g)||[]).length,10);
+ assert.equal((root.innerHTML.match(/class="review-item /g)||[]).length,1);
  assert.equal((root.innerHTML.match(/class="review-item review-wrong/g)||[]).length,1);
+ assert.match(root.innerHTML,/data-action="speak-review"/);
+ click({action:'review-prev'});click({action:'review-prev'});
+ for(let i=0;i<10;i++){
+  assert.equal((root.innerHTML.match(/class="review-item review-wrong/g)||[]).length,i===2?1:0);
+  if(i<9)click({action:'review-next'});
+ }
  assert.equal(storage.bestByCount[10],9);
  click({action:'new'});
  click({count:'5'});click({action:'start'});
@@ -61,8 +67,9 @@ test('UI test flow: correct and wrong answers, drag, result review, retry, progr
   const {choices,answer}=current();
   click({answer:choices.find(c=>c!==answer)});click({action:'check'});
  }
- assert.match(root.innerHTML,/Yenidən cəhd et, Mehin!/);
- assert.equal((root.innerHTML.match(/class="review-item review-wrong/g)||[]).length,5);
+ assert.match(root.innerHTML,/Bir daha yoxlayaq, Mehin!/);
+ assert.equal((root.innerHTML.match(/class="review-item review-wrong/g)||[]).length,1);
+ assert.match(root.innerHTML,/data-action="speak-review"/);
  assert.equal(storage.completed,2);
  assert.equal(storage.bestByCount[10],9);
  click({action:'new'});click({level:'hard'});click({count:'20'});
@@ -81,7 +88,7 @@ test('UI test flow: correct and wrong answers, drag, result review, retry, progr
  }
  assert.match(root.innerHTML,/Təbriklər, Mehin!/);
  assert.match(root.innerHTML,/20<\/strong><span>\/ 20/);
- assert.equal((root.innerHTML.match(/class="review-item /g)||[]).length,20);
+ assert.equal((root.innerHTML.match(/class="review-item /g)||[]).length,1);
  assert.equal(storage.bestByCount[20],20);
  click({action:'new'});click({action:'start'});click({action:'exit'});click({action:'confirm-restart'});
  assert.equal(document.documentElement.dataset.screen,'setup');
