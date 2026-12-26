@@ -1,14 +1,16 @@
-# Mehin — Riyaziyyat
+# Mehin — Riyaziyyatı kəşf edək!
 
-Azərbaycanca, mobil uyğun, bir səhifəli riyaziyyat məşqi. Hər test səkkiz misal növündən seçilmiş on sualdan ibarətdir.
+Azərbaycanca, mobil uyğun, bir səhifəli riyaziyyat tətbiqi. Hər imtahanda seçilmiş 5, 10 və ya 20 müxtəlif sual təsadüfi qaydada seçilir; eyni və yaxın formatların ardıcıl gəlməməsi üçün seçim balanslaşdırılır.
 
-- Toplama, çıxma, naməlum azalan və toplanan, müqayisə və əməli tapma.
-- Əməl dairəsinə toxunaraq və ya sürüşdürərək cavab seçimi.
-- Başlanğıc (20-yə qədər), orta (100-ə qədər), çətin (1000-ə qədər).
-- Hər cavab üçün izah, test sonunda təkrar baxış, səs və nəticələr.
-- 8/10 və daha yüksək nəticə uğurlu test sayılır.
-- Minlərlə unikal misal deterministik olaraq brauzerdə hazırlanır; bütün əməl suallarının yalnız bir düzgün variantı var.
-- Səs seçimi, son misallar, ən yaxşı nəticə və tamamlanmış test sayı localStorage-da saxlanılır. Server və hesab tələb olunmur.
+- Asan: 20-yə qədər toplama, çıxma, naməlumlar və müqayisələr.
+- Orta: 99-a qədər toplama, çıxma, naməlumlar və müqayisələr.
+- Çətin: 99-a qədər toplama, çıxma, vurma, tam bölmə, naməlumlar və müqayisələr.
+- Əməli tapma suallarında böyükdür/kiçikdir üstünlük təşkil edir, bərabərlik daha az gəlir.
+- İlk ekranda çətinlik və sual sayını seçib imtahana başlama. Bütün cavabları boş xanaya toxunaraq və ya sürüşdürərək seçmək mümkündür.
+- Cavabı təsdiqlədikdə birbaşa növbəti sual açılır. Düzgün/səhv sayı, izahlar və səsli nəticə yalnız testin sonunda göstərilir.
+- 80% və daha yüksək nəticə uğurlu test sayılır.
+- Minlərlə unikal misal deterministik olaraq brauzerdə hazırlanır; əməl suallarında yalnız bir düzgün variant var.
+- Açıq və qaranlıq mövzu, səs seçimi, son misallar, ən yaxşı nəticə və tamamlanmış test sayı localStorage-da saxlanılır. Server və hesab tələb olunmur.
 
 ## İşə salmaq
 
