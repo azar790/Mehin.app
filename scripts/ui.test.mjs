@@ -29,7 +29,7 @@ test('UI test flow: correct and wrong answers, drag, result review, retry, progr
    handlers.pointerdown({target:{closest:()=>tile},button:0,pointerId:1,clientX:200,clientY:200});
    handlers.pointermove({pointerId:1,clientX:50,clientY:50});
    handlers.pointerup({pointerId:1,clientX:50,clientY:50});
-   assert.ok(root.innerHTML.includes('Cavab yeri: '+selection));
+   assert.ok(unescape(root.innerHTML).includes('Cavab yeri: '+selection));
    await new Promise(r=>setTimeout(r,100));
    dragged=true;
   }else click({answer:selection});
