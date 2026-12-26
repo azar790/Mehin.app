@@ -22,7 +22,7 @@ const saved={
 let state={screen:'setup',level:saved.level,count:saved.count,questions:[],answers:[],index:0,choice:null,checked:false,result:false,confirm:false};
 let drag=null, suppressClick=false;
 const telegram={loaded:false,configured:false,paired:false,open:false,busy:false,message:'',pendingUrl:'',pendingCode:''};
-const telegramEndpoint='/.netlify/functions/telegram';
+const telegramEndpoint='/api/telegram';
 const telegramErrors={bad_code:'Qoşulma kodu yanlışdır.',expired_code:'Qoşulma linkinin vaxtı bitib. Yeni link yarat.',start_missing:'Botun şəxsi söhbətində Start düyməsinə bas, sonra geri qayıdıb təsdiqlə.',telegram_unavailable:'Telegram hazırda cavab vermir. Bir az sonra yenidən yoxla.',not_configured:'Botun Netlify ayarları hələ tamamlanmayıb.',not_paired:'Bu cihaz artıq bota qoşulu deyil.'};
 async function telegramRequest(action,data={}){
   const response=await fetch(telegramEndpoint,action?{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...data})}:{credentials:'same-origin',cache:'no-store'});
