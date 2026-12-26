@@ -6,7 +6,7 @@ const TTL=180*24*60*60;
 const BOT_USERNAME='Meh1a3_bot';
 const headers={'Cache-Control':'no-store','Content-Type':'application/json; charset=utf-8','X-Content-Type-Options':'nosniff'};
 const json=(body,status=200,extra={})=>new Response(JSON.stringify(body),{status,headers:{...headers,...extra}});
-const env=name=>globalThis.Netlify?.env?.get(name)??process.env[name];
+const env=name=>globalThis.Netlify?.env?.get(name)??globalThis.process?.env?.[name];
 const hash=value=>createHash('sha256').update(value).digest();
 const equal=(a,b)=>typeof a==='string'&&a.length<=128&&timingSafeEqual(hash(a),hash(b));
 const keyFor=token=>hash('mehin-device-v1\0'+token);
@@ -83,8 +83,7 @@ export function reportText(data){
  }
  return lines.join('\n');
 }
-export default async function handler(req){
- const token=env('TELEGRAM_BOT_TOKEN');
+export async function handleTelegram(req, token=env('TELEGRAM_BOT_TOKEN')){
  const configured=typeof token==='string'&&/^\d+:[A-Za-z0-9_-]{20,}$/.test(token);
  if(req.method==='GET')return json({configured,paired:configured?!!deviceChat(req,keyFor(token)):false});
  if(req.method!=='POST')return json({error:'method'},405);
@@ -129,4 +128,5 @@ export default async function handler(req){
  }
  return json({error:'invalid'},400);
 }
+export default function handler(req){return handleTelegram(req)}
 export const config={rateLimit:{action:'rate_limit',aggregateBy:'ip',windowSize:60,windowLimit:30}};
