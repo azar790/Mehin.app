@@ -409,6 +409,10 @@ html[data-screen="exam"], [data-screen="exam"] body { touch-action: none; }
 .modal h2 { margin-bottom: 7px; font-size: 21px; }
 .modal p { color: var(--muted); font-size: 13px; line-height: 1.5; }
 .modal-actions { margin-top: 17px; display: flex; justify-content: flex-end; gap: 8px; }
+@media (min-width: 700px) and (orientation: landscape) {
+  .topbar-inner, .setup-page, .exam-page, .result-page { width: min(100%, 620px); }
+  .parent-settings { width: min(100%, 540px); }
+}
 @media (hover: hover) {
   .theme-button:hover, .sound-button:hover, .secondary-button:hover { background: var(--yellow); }
   .setup-level:not([aria-pressed="true"]):hover, .count-option:not([aria-pressed="true"]):hover, .choice:not(:disabled):not(.selected):hover { background: #f1f5ff; }
