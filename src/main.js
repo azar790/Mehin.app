@@ -88,8 +88,13 @@ function speakReview(a,index){
   synth.cancel();
   const phrase='Mehin, gəlin bu misala birlikdə baxaq. Sənin cavabın: '+completedEquation(a.question,a.choice)+'. Düzgün cavab: '+completedEquation(a.question)+'. '+simpleExplanation(a);
   const utterance=new Utterance(phrase);utterance.lang='az-AZ';utterance.rate=.88;
-  const azVoice=synth.getVoices?.().find(voice=>/^az(-|$)/i.test(voice.lang));
-  if(azVoice)utterance.voice=azVoice;
+  const voices=synth.getVoices?.()||[];
+  const azVoice=voices.find(voice=>/^az(-|$)/i.test(voice.lang));
+  // Many browsers do not ship an Azerbaijani voice. Turkish is the closest
+  // built-in fallback; it pronounces Azerbaijani text more naturally than the
+  // browser's default English voice.
+  const voice=azVoice||voices.find(item=>/^tr(-|$)/i.test(item.lang));
+  if(voice){utterance.voice=voice;utterance.lang=voice.lang;}
   state.speaking=true;state.speakingIndex=index;
   utterance.onend=()=>{if(state.screen==='result'&&state.speakingIndex===index){state.speaking=false;render();}};
   utterance.onerror=()=>{if(state.screen==='result'&&state.speakingIndex===index){state.speaking=false;render();}};
