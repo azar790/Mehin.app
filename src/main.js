@@ -147,13 +147,14 @@ function selectAnswer(value,focus=false){
   if(state.screen!=='exam'||state.checked||state.confirm)return;
   const q=state.questions[state.index];
   if(!q.choices.includes(value))return;
-  state.choice=value;render();
+  state.choice=value;playCue('select',saved.sound);render();
   if(focus)firstFocus('.choice.selected');
 }
 function checkAnswer(){
   if(state.screen!=='exam'||state.choice===null||state.checked||state.confirm)return;
   const q=state.questions[state.index],correct=state.choice===q.answer;
   state.answers.push({question:q,choice:state.choice,correct});
+  if(state.index<state.questions.length-1)playCue(correct?'correct':'incorrect',saved.sound);
   state.checked=true;
   if(state.index===state.questions.length-1){
     state.result=true;state.screen='result';state.reviewIndex=Math.max(0,state.answers.findIndex(a=>!a.correct));
@@ -184,8 +185,8 @@ function progressDots(){
 function levelName(){return LEVELS.find(l=>l.id===state.level).title;}
 function parentCard(){
   const status=!telegram.loaded?'Yoxlanılır…':telegram.paired?'Bildirişlər aktivdir':telegram.configured?'Qoşulmayıb':'Cloudflare-da token gözlənilir';
-  const pairControl=telegram.configured?(telegram.paired?'<button type="button" class="secondary-button telegram-disconnect" data-action="telegram-disconnect" '+(telegram.busy?'disabled':'')+'>'+icon('close',16)+' Bildirişləri dayandır</button>':telegram.pendingUrl?'<div class="telegram-pair-steps"><a class="primary-button telegram-open" href="'+esc(telegram.pendingUrl)+'" target="_blank" rel="noopener noreferrer">'+icon('send',18)+' Telegram-da Start et</a><button type="button" class="secondary-button" data-action="pair-verify" '+(telegram.busy?'disabled':'')+'>'+(telegram.busy?'Yoxlanılır…':'Start etdim, təsdiqlə')+'</button><button type="button" class="telegram-link-again" data-action="pair-request">Yeni link yarat</button></div>':'<button type="button" class="primary-button" data-action="pair-request" '+(telegram.busy?'disabled':'')+'>'+icon('send',18)+' Telegram botuna qoş</button>'):'';
-  return '<section class="parent-panel side-card"><button type="button" class="parent-toggle" data-action="parent" aria-controls="telegram-settings" aria-expanded="'+telegram.open+'"><span class="side-icon lavender">'+icon('send',19)+'</span><span><strong>Valideyn üçün · Telegram</strong><small>'+status+'</small></span><span aria-hidden="true">'+(telegram.open?'−':'+')+'</span></button>'+(telegram.open?'<div class="parent-backdrop" data-action="parent-close"><div id="telegram-settings" class="parent-settings" role="dialog" aria-modal="true" aria-label="Telegram bildirişləri"><p>'+(!telegram.loaded?'Bağlantı yoxlanılır.':telegram.paired?'Hər imtahanın nəticəsi və səhv misalları Telegram hesabına göndərilir.':telegram.configured?'Qoşulma linkini aç, Telegram botunda Start et və burada təsdiqlə. Link 10 dəqiqə işləyir.':'Əvvəlcə Cloudflare-da TELEGRAM_BOT_TOKEN adlı secret əlavə edib saytı bir dəfə deploy et.')+'</p>'+pairControl+(telegram.message?'<p class="parent-message" role="status">'+esc(telegram.message)+'</p>':'')+'</div></div>':'')+'</section>';
+  const pairControl=telegram.configured?(telegram.paired?'<p class="telegram-connected" role="status">✓ Bildirişlər bu tətbiqin bütün cihazlarında aktivdir.</p>':telegram.pendingUrl?'<div class="telegram-pair-steps"><a class="primary-button telegram-open" href="'+esc(telegram.pendingUrl)+'" target="_blank" rel="noopener noreferrer">'+icon('send',18)+' Telegram-da Start et</a><button type="button" class="secondary-button" data-action="pair-verify" '+(telegram.busy?'disabled':'')+'>'+(telegram.busy?'Yoxlanılır…':'Start etdim, təsdiqlə')+'</button><button type="button" class="telegram-link-again" data-action="pair-request">Yeni link yarat</button></div>':'<button type="button" class="primary-button" data-action="pair-request" '+(telegram.busy?'disabled':'')+'>'+icon('send',18)+' Telegram botuna qoş</button>'):'';
+  return '<section class="parent-panel side-card"><button type="button" class="parent-toggle" data-action="parent" aria-controls="telegram-settings" aria-expanded="'+telegram.open+'"><span class="side-icon lavender">'+icon('send',19)+'</span><span><strong>Valideyn üçün · Telegram</strong><small>'+status+'</small></span><span aria-hidden="true">'+(telegram.open?'−':'+')+'</span></button>'+(telegram.open?'<div class="parent-backdrop" data-action="parent-close"><div id="telegram-settings" class="parent-settings" role="dialog" aria-modal="true" aria-label="Telegram bildirişləri"><p>'+(!telegram.loaded?'Bağlantı yoxlanılır.':telegram.paired?'Hər imtahanın nəticəsi və səhv misalları qoşulmuş Telegram hesabına göndərilir. Bu qoşulma tətbiqi açan bütün cihazlarda işləyir.':telegram.configured?'Qoşulma linkini aç, Telegram botunda Start et və burada təsdiqlə. Link 10 dəqiqə işləyir.':'Əvvəlcə Cloudflare-da TELEGRAM_BOT_TOKEN adlı secret əlavə edib saytı bir dəfə deploy et.')+'</p>'+pairControl+(telegram.message?'<p class="parent-message" role="status">'+esc(telegram.message)+'</p>':'')+'</div></div>':'')+'</section>';
 }
 function setupCard(){
   const descriptions=['20-yə qədər ədədlər','İkirəqəmli ədədlər','İkirəqəmli ədədlər'];
@@ -248,6 +249,7 @@ root.addEventListener('click',event=>{
   }
   const btn=event.target.closest('button');
   if(!btn||btn.disabled) return;
+  playCue('click',saved.sound);
   if(state.confirm&&!['cancel-restart','confirm-restart'].includes(btn.dataset.action))return;
   if(btn.dataset.answer!==undefined){
     if(suppressClick){suppressClick=false;return;}
