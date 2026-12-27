@@ -2,11 +2,12 @@ import {createHash,createHmac,createCipheriv,createDecipheriv,randomBytes,timing
 import {BANKS,LEVELS,QUESTION_COUNTS,completedEquation} from '../../src/questions.js';
 
 const COOKIE='mehin_telegram_device';
-const TTL=180*24*60*60;
+// Keep a rolling fallback for installations without a shared Cloudflare KV binding.
+const TTL=400*24*60*60;
 const BOT_USERNAME='Meh1a3_bot';
 const headers={'Cache-Control':'no-store','Content-Type':'application/json; charset=utf-8','X-Content-Type-Options':'nosniff'};
 const json=(body,status=200,extra={})=>new Response(JSON.stringify(body),{status,headers:{...headers,...extra}});
-const env=name=>globalThis.Netlify?.env?.get(name)??globalThis.process?.env?.[name];
+const env=name=>globalThis.Netlify?.env?.get(name)??process.env[name];
 const hash=value=>createHash('sha256').update(value).digest();
 const equal=(a,b)=>typeof a==='string'&&a.length<=128&&timingSafeEqual(hash(a),hash(b));
 const keyFor=token=>hash('mehin-device-v1\0'+token);
@@ -83,9 +84,21 @@ export function reportText(data){
  }
  return lines.join('\n');
 }
-export async function handleTelegram(req, token=env('TELEGRAM_BOT_TOKEN')){
+async function sharedRecipient(req,key,store){
+ try{
+  const stored=await store?.get('telegram-recipient');
+  if(typeof stored==='string'&&/^\d{1,20}$/.test(stored))return stored;
+  const local=deviceChat(req,key);
+  if(local&&store)await store.put('telegram-recipient',local);
+  return local;
+ }catch{return deviceChat(req,key)}
+}
+export async function handleTelegram(req, token=env('TELEGRAM_BOT_TOKEN'), store=null){
  const configured=typeof token==='string'&&/^\d+:[A-Za-z0-9_-]{20,}$/.test(token);
- if(req.method==='GET')return json({configured,paired:configured?!!deviceChat(req,keyFor(token)):false});
+ if(req.method==='GET'){
+  const key=configured?keyFor(token):null,chatId=key?await sharedRecipient(req,key,store):null;
+  return json({configured,paired:!!chatId},200,chatId?{'Set-Cookie':cookieHeader(encodeDevice(chatId,key))}:{});
+ }
  if(req.method!=='POST')return json({error:'method'},405);
  if(req.headers.get('origin')!==new URL(req.url).origin)return json({error:'origin'},403);
  if(!configured)return json({error:'not_configured'},503);
@@ -96,14 +109,17 @@ export async function handleTelegram(req, token=env('TELEGRAM_BOT_TOKEN')){
  if(!body||typeof body!=='object')return json({error:'invalid'},400);
  const key=keyFor(token),chatId=deviceChat(req,key);
  if(body.action==='pair_request'){
+  if(store){try{const existing=await store.get('telegram-recipient');if(existing)return json({error:'already_paired'},409);}catch{return json({error:'storage_unavailable'},503)}}
   const code=createPairCode(token);
   return json({url:'https://t.me/'+BOT_USERNAME+'?start='+code,code,expiresIn:600});
  }
  if(body.action==='disconnect'){
+  if(store)return json({error:'disconnect_disabled'},403);
   if(!chatId)return json({error:'not_paired'},401);
   return json({paired:false},200,{'Set-Cookie':cookieHeader('',0)});
  }
  if(body.action==='pair_verify'){
+  if(store){try{const existing=await store.get('telegram-recipient');if(existing)return json({error:'already_paired'},409);}catch{return json({error:'storage_unavailable'},503)}}
   if(!validPairCode(token,body.code))return json({error:'expired_code'},403);
   try{
    // The bot sees the parent's signed, short-lived /start link.
@@ -116,14 +132,16 @@ export async function handleTelegram(req, token=env('TELEGRAM_BOT_TOKEN')){
    if(!matching)return json({error:'start_missing'},400);
    const recipient=String(matching.message.chat.id);
    await telegram(token,'sendMessage',{chat_id:recipient,text:'✅ Mehin.app Telegram-a qoşuldu. Bu cihazdan tamamlanan imtahanların nəticələri və səhv misallar buraya göndəriləcək.'});
+   if(store)await store.put('telegram-recipient',recipient);
    return json({paired:true},200,{'Set-Cookie':cookieHeader(encodeDevice(recipient,key))});
   }catch{return json({error:'telegram_unavailable'},502)}
  }
  if(body.action==='report'){
-  if(!chatId)return json({error:'not_paired'},401);
+  const recipient=await sharedRecipient(req,key,store);
+  if(!recipient)return json({error:'not_paired'},401);
   const message=reportText(body);
   if(!message||message.length>4096)return json({error:'invalid_report'},400);
-  try{await telegram(token,'sendMessage',{chat_id:chatId,text:message});return json({sent:true});}
+  try{await telegram(token,'sendMessage',{chat_id:recipient,text:message});return json({sent:true});}
   catch{return json({error:'telegram_unavailable'},502)}
  }
  return json({error:'invalid'},400);
