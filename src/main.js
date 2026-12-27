@@ -183,9 +183,9 @@ function progressDots(){
 }
 function levelName(){return LEVELS.find(l=>l.id===state.level).title;}
 function parentCard(){
-  const status=!telegram.loaded?'Yoxlanılır…':telegram.paired?'Bildirişlər aktivdir':telegram.configured?'Qoşulmayıb':'Netlify-da token gözlənilir';
+  const status=!telegram.loaded?'Yoxlanılır…':telegram.paired?'Bildirişlər aktivdir':telegram.configured?'Qoşulmayıb':'Cloudflare-da token gözlənilir';
   const pairControl=telegram.configured?(telegram.paired?'<button type="button" class="secondary-button telegram-disconnect" data-action="telegram-disconnect" '+(telegram.busy?'disabled':'')+'>'+icon('close',16)+' Bildirişləri dayandır</button>':telegram.pendingUrl?'<div class="telegram-pair-steps"><a class="primary-button telegram-open" href="'+esc(telegram.pendingUrl)+'" target="_blank" rel="noopener noreferrer">'+icon('send',18)+' Telegram-da Start et</a><button type="button" class="secondary-button" data-action="pair-verify" '+(telegram.busy?'disabled':'')+'>'+(telegram.busy?'Yoxlanılır…':'Start etdim, təsdiqlə')+'</button><button type="button" class="telegram-link-again" data-action="pair-request">Yeni link yarat</button></div>':'<button type="button" class="primary-button" data-action="pair-request" '+(telegram.busy?'disabled':'')+'>'+icon('send',18)+' Telegram botuna qoş</button>'):'';
-  return '<section class="parent-panel side-card"><button type="button" class="parent-toggle" data-action="parent" aria-expanded="'+telegram.open+'"><span class="side-icon lavender">'+icon('send',19)+'</span><span><strong>Valideyn üçün · Telegram</strong><small>'+status+'</small></span><span aria-hidden="true">'+(telegram.open?'−':'+')+'</span></button>'+(telegram.open?'<div class="parent-settings"><p>'+(!telegram.loaded?'Bağlantı yoxlanılır.':telegram.paired?'Hər imtahanın nəticəsi və səhv misalları Telegram hesabına göndərilir.':telegram.configured?'Qoşulma linkini aç, Telegram botunda Start et və burada təsdiqlə. Link 10 dəqiqə işləyir.':'Əvvəlcə Netlify-da TELEGRAM_BOT_TOKEN adlı secret əlavə edib saytı bir dəfə deploy et.')+'</p>'+pairControl+(telegram.message?'<p class="parent-message" role="status">'+esc(telegram.message)+'</p>':'')+'</div>':'')+'</section>';
+  return '<section class="parent-panel side-card"><button type="button" class="parent-toggle" data-action="parent" aria-controls="telegram-settings" aria-expanded="'+telegram.open+'"><span class="side-icon lavender">'+icon('send',19)+'</span><span><strong>Valideyn üçün · Telegram</strong><small>'+status+'</small></span><span aria-hidden="true">'+(telegram.open?'−':'+')+'</span></button>'+(telegram.open?'<div class="parent-backdrop" data-action="parent-close"><div id="telegram-settings" class="parent-settings" role="dialog" aria-modal="true" aria-label="Telegram bildirişləri"><p>'+(!telegram.loaded?'Bağlantı yoxlanılır.':telegram.paired?'Hər imtahanın nəticəsi və səhv misalları Telegram hesabına göndərilir.':telegram.configured?'Qoşulma linkini aç, Telegram botunda Start et və burada təsdiqlə. Link 10 dəqiqə işləyir.':'Əvvəlcə Cloudflare-da TELEGRAM_BOT_TOKEN adlı secret əlavə edib saytı bir dəfə deploy et.')+'</p>'+pairControl+(telegram.message?'<p class="parent-message" role="status">'+esc(telegram.message)+'</p>':'')+'</div></div>':'')+'</section>';
 }
 function setupCard(){
   const descriptions=['20-yə qədər ədədlər','İkirəqəmli ədədlər','İkirəqəmli ədədlər'];
@@ -242,6 +242,10 @@ function render(){
   root.innerHTML=header()+(state.screen==='setup'?setupCard():state.screen==='exam'?examCard():'<main class="result-page"><div class="result-top"><button type="button" class="secondary-button" data-action="new">'+icon('refresh',18)+' Yeni imtahan</button><span>'+levelName()+' · '+state.count+' sual</span></div>'+resultNotice()+resultCard()+'</main>')+confirmation();
 }
 root.addEventListener('click',event=>{
+  const outsidePanel=event.target.closest('[data-action="parent-close"]');
+  if(outsidePanel&&!event.target.closest('.parent-settings')){
+    telegram.open=false;telegram.message='';render();firstFocus('[data-action="parent"]');return;
+  }
   const btn=event.target.closest('button');
   if(!btn||btn.disabled) return;
   if(state.confirm&&!['cancel-restart','confirm-restart'].includes(btn.dataset.action))return;
@@ -285,6 +289,9 @@ globalThis.addEventListener?.('scroll',()=>{
 document.addEventListener('keydown',event=>{
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','PageUp','PageDown','Home','End'].includes(event.key))event.preventDefault();
   if(state.screen==='exam'&&event.key===' '&&document.activeElement?.tagName!=='BUTTON')event.preventDefault();
+  if(telegram.open&&event.key==='Escape'){
+    telegram.open=false;telegram.message='';render();firstFocus('[data-action="parent"]');return;
+  }
   if(state.confirm){
     if(event.key==='Escape'){state.confirm=false;render();firstFocus('[data-action="exit"]');}
     if(event.key==='Tab'){
