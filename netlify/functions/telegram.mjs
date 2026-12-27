@@ -1,4 +1,4 @@
-import {createHash,createHmac,createCipheriv,createDecipheriv,randomBytes,timingSafeEqual} from 'node:crypto';
+import {createHash,createHmac,randomBytes,timingSafeEqual} from 'node:crypto';
 import {BANKS,LEVELS,QUESTION_COUNTS,completedEquation} from '../../src/questions.js';
 
 const COOKIE='mehin_telegram_device';
@@ -12,20 +12,21 @@ const hash=value=>createHash('sha256').update(value).digest();
 const equal=(a,b)=>typeof a==='string'&&a.length<=128&&timingSafeEqual(hash(a),hash(b));
 const keyFor=token=>hash('mehin-device-v1\0'+token);
 const cookieHeader=(value,age=TTL)=>COOKIE+'='+value+'; Max-Age='+age+'; Path=/; Secure; HttpOnly; SameSite=Strict';
-function encodeDevice(chatId,key){
- const iv=randomBytes(12), cipher=createCipheriv('aes-256-gcm',key,iv);
+async function encodeDevice(chatId,key){
+ const iv=randomBytes(12),cryptoKey=await globalThis.crypto.subtle.importKey('raw',key,{name:'AES-GCM'},false,['encrypt']);
  const payload=Buffer.from(JSON.stringify({chatId:String(chatId),expires:Date.now()+TTL*1000}));
- const bytes=Buffer.concat([cipher.update(payload),cipher.final()]);
- return Buffer.concat([iv,cipher.getAuthTag(),bytes]).toString('base64url');
+ const bytes=Buffer.from(await globalThis.crypto.subtle.encrypt({name:'AES-GCM',iv,tagLength:128},cryptoKey,payload));
+ return Buffer.concat([iv,bytes]).toString('base64url');
 }
-function deviceChat(req,key){
+async function deviceChat(req,key){
  try{
   const cookie=(req.headers.get('cookie')||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(COOKIE+'='));
   if(!cookie||cookie.length>512)return null;
   const bytes=Buffer.from(cookie.slice(COOKIE.length+1),'base64url');
-  const decipher=createDecipheriv('aes-256-gcm',key,bytes.subarray(0,12));
-  decipher.setAuthTag(bytes.subarray(12,28));
-  const data=JSON.parse(Buffer.concat([decipher.update(bytes.subarray(28)),decipher.final()]).toString());
+  if(bytes.length<29)return null;
+  const cryptoKey=await globalThis.crypto.subtle.importKey('raw',key,{name:'AES-GCM'},false,['decrypt']);
+  const plaintext=await globalThis.crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.subarray(0,12),tagLength:128},cryptoKey,bytes.subarray(12));
+  const data=JSON.parse(Buffer.from(plaintext).toString());
   return data.expires>Date.now()&&/^\d{1,20}$/.test(data.chatId)?data.chatId:null;
  }catch{return null}
 }
@@ -88,7 +89,7 @@ async function sharedRecipient(req,key,store){
  try{
   const stored=await store?.get('telegram-recipient');
   if(typeof stored==='string'&&/^\d{1,20}$/.test(stored))return stored;
-  const local=deviceChat(req,key);
+  const local=await deviceChat(req,key);
   if(local&&store)await store.put('telegram-recipient',local);
   return local;
  }catch{return deviceChat(req,key)}
@@ -97,7 +98,7 @@ export async function handleTelegram(req, token=env('TELEGRAM_BOT_TOKEN'), store
  const configured=typeof token==='string'&&/^\d+:[A-Za-z0-9_-]{20,}$/.test(token);
  if(req.method==='GET'){
   const key=configured?keyFor(token):null,chatId=key?await sharedRecipient(req,key,store):null;
-  return json({configured,paired:!!chatId},200,chatId?{'Set-Cookie':cookieHeader(encodeDevice(chatId,key))}:{});
+  return json({configured,paired:!!chatId},200,chatId?{'Set-Cookie':cookieHeader(await encodeDevice(chatId,key))}:{});
  }
  if(req.method!=='POST')return json({error:'method'},405);
  if(req.headers.get('origin')!==new URL(req.url).origin)return json({error:'origin'},403);
@@ -107,7 +108,7 @@ export async function handleTelegram(req, token=env('TELEGRAM_BOT_TOKEN'), store
  let body;
  try{const raw=await req.text();if(raw.length>16000)return json({error:'invalid'},413);body=JSON.parse(raw);}catch{return json({error:'invalid'},400)}
  if(!body||typeof body!=='object')return json({error:'invalid'},400);
- const key=keyFor(token),chatId=deviceChat(req,key);
+ const key=keyFor(token),chatId=await deviceChat(req,key);
  if(body.action==='pair_request'){
   if(store){try{const existing=await store.get('telegram-recipient');if(existing)return json({error:'already_paired'},409);}catch{return json({error:'storage_unavailable'},503)}}
   const code=createPairCode(token);
@@ -133,7 +134,7 @@ export async function handleTelegram(req, token=env('TELEGRAM_BOT_TOKEN'), store
    const recipient=String(matching.message.chat.id);
    await telegram(token,'sendMessage',{chat_id:recipient,text:'✅ Mehin.app Telegram-a qoşuldu. Bu cihazdan tamamlanan imtahanların nəticələri və səhv misallar buraya göndəriləcək.'});
    if(store)await store.put('telegram-recipient',recipient);
-   return json({paired:true},200,{'Set-Cookie':cookieHeader(encodeDevice(recipient,key))});
+  return json({paired:true},200,{'Set-Cookie':cookieHeader(await encodeDevice(recipient,key))});
   }catch{return json({error:'telegram_unavailable'},502)}
  }
  if(body.action==='report'){
